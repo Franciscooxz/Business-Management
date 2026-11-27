@@ -1,0 +1,52 @@
+{
+  "baseline_commit_shown": "8924babb35b68740caa4b643f7cd14eea042ffab",
+  "baseline_archive_sha256": "F578E665F6B8DD3517F34A9E1CCD2FF25ADE7CEBEA8FD99E4942A74983423CF0",
+  "added": [
+    "AGENTS.md",
+    "business-management-frontend/src/utils/companyInfo.js",
+    "business-management-frontend/tests/companyInfo.test.js",
+    "docs/CAMBIOS_Y_VALIDACION.md",
+    "docs/Comparativa_SaaS_Colombia_Business_Management.md",
+    "docs/PLAN_MAESTRO.md",
+    "docs/Revision_Business_Management.md",
+    "docs/VALIDACION.txt"
+  ],
+  "modified": [
+    "business-management-api/.env.example",
+    "business-management-api/app/Http/Controllers/Api/Admin/CompanyController.php",
+    "business-management-api/app/Http/Controllers/Api/AuthController.php",
+    "business-management-api/README.md",
+    "business-management-api/routes/api.php",
+    "business-management-frontend/index.html",
+    "business-management-frontend/package-lock.json",
+    "business-management-frontend/package.json",
+    "business-management-frontend/README.md",
+    "business-management-frontend/src/api/modules/accounting.js",
+    "business-management-frontend/src/App.jsx",
+    "business-management-frontend/src/components/layout/LayoutNew.jsx",
+    "business-management-frontend/src/components/purchase-orders/ViewOrderModal.jsx",
+    "business-management-frontend/src/components/sales/ViewSaleModal.jsx",
+    "business-management-frontend/src/pages/admin/AdminUsers.jsx",
+    "business-management-frontend/src/pages/auth/Login.jsx",
+    "business-management-frontend/src/pages/PurchaseOrders.jsx",
+    "business-management-frontend/src/pages/Reports.jsx",
+    "business-management-frontend/src/pages/Sales.jsx",
+    "business-management-frontend/src/store/authStore.js",
+    "business-management-frontend/src/utils/pdfGenerator.js",
+    "README.md"
+  ],
+  "removed": [
+    "business-management-api/app/Http/Requests/RegisterRequest.php",
+    "business-management-frontend/public/vite.svg",
+    "business-management-frontend/src/App.css",
+    "business-management-frontend/src/assets/react.svg",
+    "business-management-frontend/src/components/layout/Layout.jsx",
+    "business-management-frontend/src/components/layout/Navbar.jsx",
+    "business-management-frontend/src/components/layout/Sidebar.jsx",
+    "business-management-frontend/src/components/products/StockHistoryModal.jsx",
+    "business-management-frontend/src/components/sales/SaleDetailModal.jsx",
+    "business-management-frontend/src/pages/auth/Register.jsx",
+    "business-management-frontend/src/store/companyStore.js",
+    "business-management-frontend/src/utils/cn.js"
+  ]
+}

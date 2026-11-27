@@ -37,7 +37,6 @@ use App\Http\Controllers\Api\Admin\CompanyController as AdminCompanyController;
 Route::post('/login', [AuthController::class, 'login']);
 
 // Registro deshabilitado — los usuarios los crea el super_admin desde el panel
-// Route::post('/register', [AuthController::class, 'register']);
 
 // ── Rutas protegidas (autenticación + throttle general 60/min) ──────────────
 Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
@@ -46,35 +45,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
-    // Dashboard
-    Route::get('/dashboard',            [DashboardController::class, 'index']);
-    Route::get('/dashboard/stats',      [DashboardController::class, 'stats']);
-    Route::get('/dashboard/statistics', [DashboardController::class, 'statistics']);
-
-    // Customers
-    Route::get('customers/{id}/sales', [CustomerController::class, 'sales']);
-    Route::apiResource('customers', CustomerController::class);
-
-    // Suppliers
-    Route::post('suppliers/{id}/attach-products', [SupplierController::class, 'attachProducts']);
-    Route::delete('suppliers/{supplierId}/products/{productId}', [SupplierController::class, 'detachProduct']);
-    Route::apiResource('suppliers', SupplierController::class);
-
-    // Purchase Orders
-    Route::post('purchase-orders/{id}/receive', [PurchaseOrderController::class, 'receive']);
-    Route::post('purchase-orders/{id}/cancel',  [PurchaseOrderController::class, 'cancel']);
-    Route::apiResource('purchase-orders', PurchaseOrderController::class)->except(['update']);
-
-    // Sales
-    Route::get('sales-statistics', [SaleController::class, 'statistics']);
-    Route::post('sales/{id}/cancel', [SaleController::class, 'cancel']);
-    Route::apiResource('sales', SaleController::class)->except(['update']);
-
-    // Categorías (todos pueden ver, solo admin puede crear/editar/eliminar)
-    Route::get('/categories',      [CategoryController::class, 'index']);
-    Route::get('/categories/{id}', [CategoryController::class, 'show']);
-
-    // Currencies
+    // Monedas: catálogo compartido de tipos de cambio, no datos de una empresa.
     Route::get('currencies/base',             [CurrencyController::class, 'base']);
     Route::get('currencies/last-update',      [CurrencyController::class, 'lastUpdate']);
     Route::post('currencies/convert',         [CurrencyController::class, 'convert']);
@@ -82,42 +53,69 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('currencies/{id}/update-rate',[CurrencyController::class, 'updateRate']);
     Route::apiResource('currencies', CurrencyController::class);
 
-    // Categorías (Solo Admin)
-    Route::middleware('role:admin')->group(function () {
-        Route::post('/categories',       [CategoryController::class, 'store']);
-        Route::put('/categories/{id}',   [CategoryController::class, 'update']);
-        Route::delete('/categories/{id}',[CategoryController::class, 'destroy']);
-    });
-
-    // Usuarios (Solo Admin)
-    Route::middleware('role:admin')->group(function () {
-        Route::apiResource('users', UserController::class);
-    });
-
-    // Productos
-    Route::get('products/export', [ProductController::class, 'export']);
-    Route::apiResource('products', ProductController::class);
-
-    Route::middleware('role:admin')->group(function () {
-        Route::get('products/trashed/list',    [ProductController::class, 'trashed']);
-        Route::post('products/{id}/restore',   [ProductController::class, 'restore']);
-        Route::delete('products/{id}/force',   [ProductController::class, 'forceDelete']);
-    });
-
-    // Movimientos de stock
-    Route::get('products/{id}/stock-movements',  [StockMovementController::class, 'getProductMovements']);
-    Route::post('products/{id}/stock-movements', [StockMovementController::class, 'createMovement']);
-
-    Route::middleware('role:admin')->group(function () {
-        Route::get('stock-movements',        [StockMovementController::class, 'index']);
-        Route::get('stock-movements/export', [StockMovementController::class, 'export']);
-    });
-
     // =========================================================================
-    // ERP — Rutas con validación de empresa (company middleware)
-    // Garantiza que el usuario tenga company_id asignado y que no suplante otra empresa
+    // Operación y ERP — exigen empresa asignada y rechazan X-Company-Id ajeno
     // =========================================================================
     Route::middleware('company')->group(function () {
+
+        // Dashboard
+        Route::get('/dashboard',            [DashboardController::class, 'index']);
+        Route::get('/dashboard/stats',      [DashboardController::class, 'stats']);
+        Route::get('/dashboard/statistics', [DashboardController::class, 'statistics']);
+
+        // Customers
+        Route::get('customers/{id}/sales', [CustomerController::class, 'sales']);
+        Route::apiResource('customers', CustomerController::class);
+
+        // Suppliers
+        Route::post('suppliers/{id}/attach-products', [SupplierController::class, 'attachProducts']);
+        Route::delete('suppliers/{supplierId}/products/{productId}', [SupplierController::class, 'detachProduct']);
+        Route::apiResource('suppliers', SupplierController::class);
+
+        // Purchase Orders
+        Route::post('purchase-orders/{id}/receive', [PurchaseOrderController::class, 'receive']);
+        Route::post('purchase-orders/{id}/cancel',  [PurchaseOrderController::class, 'cancel']);
+        Route::apiResource('purchase-orders', PurchaseOrderController::class)->except(['update']);
+
+        // Sales
+        Route::get('sales-statistics', [SaleController::class, 'statistics']);
+        Route::post('sales/{id}/cancel', [SaleController::class, 'cancel']);
+        Route::apiResource('sales', SaleController::class)->except(['update']);
+
+        // Categorías (todos pueden ver, solo admin puede crear/editar/eliminar)
+        Route::get('/categories',      [CategoryController::class, 'index']);
+        Route::get('/categories/{id}', [CategoryController::class, 'show']);
+
+        Route::middleware('role:admin')->group(function () {
+            Route::post('/categories',       [CategoryController::class, 'store']);
+            Route::put('/categories/{id}',   [CategoryController::class, 'update']);
+            Route::delete('/categories/{id}',[CategoryController::class, 'destroy']);
+        });
+
+        // Usuarios de la empresa (Solo Admin). El alta global sigue en /admin/users.
+        Route::middleware('role:admin')->group(function () {
+            Route::apiResource('users', UserController::class);
+        });
+
+        // Productos
+        Route::get('products/export', [ProductController::class, 'export']);
+        Route::apiResource('products', ProductController::class);
+
+        Route::middleware('role:admin')->group(function () {
+            Route::get('products/trashed/list',    [ProductController::class, 'trashed']);
+            Route::post('products/{id}/restore',   [ProductController::class, 'restore']);
+            Route::delete('products/{id}/force',   [ProductController::class, 'forceDelete']);
+        });
+
+        // Movimientos de stock
+        Route::get('products/{id}/stock-movements',  [StockMovementController::class, 'getProductMovements']);
+        Route::post('products/{id}/stock-movements', [StockMovementController::class, 'createMovement']);
+
+        Route::middleware('role:admin')->group(function () {
+            Route::get('stock-movements',        [StockMovementController::class, 'index']);
+            Route::get('stock-movements/export', [StockMovementController::class, 'export']);
+        });
+
 
         // ── TERCEROS ──────────────────────────────────────────────────────────
         Route::get('third-parties/search', [ThirdPartyController::class, 'search']);

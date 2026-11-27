@@ -21,15 +21,15 @@ class DashboardController extends Controller
         // ============================================
         // ESTADÍSTICAS DE USUARIOS
         // ============================================
-        $totalUsers = User::count();
-        $activeUsers = User::where('is_active', true)->count();
-        $inactiveUsers = User::where('is_active', false)->count();
+        $totalUsers = $this->usersQuery()->count();
+        $activeUsers = $this->usersQuery()->where('is_active', true)->count();
+        $inactiveUsers = $this->usersQuery()->where('is_active', false)->count();
         
         $adminRole = Role::where('name', 'admin')->first();
         $userRole = Role::where('name', 'user')->first();
         
-        $totalAdmins = $adminRole ? User::where('role_id', $adminRole->id)->count() : 0;
-        $totalRegularUsers = $userRole ? User::where('role_id', $userRole->id)->count() : 0;
+        $totalAdmins = $adminRole ? $this->usersQuery()->where('role_id', $adminRole->id)->count() : 0;
+        $totalRegularUsers = $userRole ? $this->usersQuery()->where('role_id', $userRole->id)->count() : 0;
 
         // ============================================
         // ESTADÍSTICAS DE PRODUCTOS
@@ -53,7 +53,7 @@ class DashboardController extends Controller
         // ============================================
         
         // Últimos 5 usuarios registrados
-        $latestUsers = User::with('role')
+        $latestUsers = $this->usersQuery()->with('role')
                           ->orderBy('created_at', 'desc')
                           ->take(5)
                           ->get()
@@ -224,7 +224,7 @@ class DashboardController extends Controller
         $endDate = $request->end_date ?? now()->endOfMonth();
 
         // Usuarios registrados en el período
-        $usersInPeriod = User::whereBetween('created_at', [$startDate, $endDate])
+        $usersInPeriod = $this->usersQuery()->whereBetween('created_at', [$startDate, $endDate])
                             ->count();
 
         // Productos creados en el período
@@ -253,8 +253,8 @@ class DashboardController extends Controller
     public function statistics()
     {
         // Users stats
-        $usersTotal = \App\Models\User::count();
-        $usersActive = \App\Models\User::where('is_active', true)->count();
+        $usersTotal = $this->usersQuery()->count();
+        $usersActive = $this->usersQuery()->where('is_active', true)->count();
 
         // Products stats
         $productsTotal = \App\Models\Product::count();
@@ -301,6 +301,22 @@ class DashboardController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Usuarios visibles para el actor. Un admin de empresa no ve otras compañías.
+     * super_admin conserva la vista global del panel.
+     */
+    private function usersQuery()
+    {
+        $query = User::query();
+        $auth = auth()->user();
+
+        if ($auth && ! $auth->hasRole('super_admin')) {
+            $query->where('company_id', $auth->company_id);
+        }
+
+        return $query;
     }
 
 }

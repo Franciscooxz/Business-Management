@@ -1,201 +1,78 @@
-# Business Management
+# SICOVIA ERP
 
-Sistema web de gestión comercial con **frontend en React + Vite** y **API en Laravel 12**.
+**Sistema Integral de Contabilidad, Operaciones, Ventas, Inventario y Administración.**
 
-Este proyecto permite administrar operaciones típicas de un negocio: productos, inventario, ventas, clientes, categorías, usuarios, proveedores, órdenes de compra, monedas y reportes.
+ERP para empresas colombianas, construido con Laravel 12 y React/Vite. Esta entrega incorpora limpieza inicial y cambio de nombre sobre Business-Management. Tiene bloqueos conocidos pendientes: no es una versión preparada para producción.
 
-## ¿De qué va el proyecto?
+## Documentación
 
-La solución está dividida en dos aplicaciones:
+- [Plan maestro: correcciones, producto y prioridades](docs/PLAN_MAESTRO.md)
+- [Cambios aplicados y validación](docs/CAMBIOS_Y_VALIDACION.md)
+- [Reglas para agentes de IA](AGENTS.md)
 
-- `business-management-api`: API REST construida con Laravel (autenticación con tokens de Sanctum, roles y reglas de negocio).
-- `business-management-frontend`: aplicación React que consume la API para ofrecer la interfaz de administración.
+## Estructura
 
-### Funcionalidades principales
+- `business-management-api`: API Laravel, autenticación Sanctum y permisos Spatie.
+- `business-management-frontend`: interfaz React/Vite.
 
-- Autenticación y registro de usuarios.
-- Control de acceso por rol (`admin` y `user`).
-- Dashboard con métricas y gráficos.
-- Gestión de productos, categorías y stock.
-- Historial y movimientos de inventario.
-- Punto de venta (POS) y gestión de ventas.
-- Gestión de clientes.
-- Gestión de proveedores y órdenes de compra.
-- Módulo de monedas (tasas, conversión y moneda base).
-- Exportaciones (por ejemplo, productos y movimientos de stock).
+Se conservan las rutas técnicas de carpetas para facilitar la continuidad del proyecto. La marca visible pasa a ser SICOVIA ERP.
 
-## Estructura del repositorio
+## Desarrollo local
 
-```text
-Business-Management/
-├── business-management-api/        # Backend Laravel
-└── business-management-frontend/   # Frontend React + Vite
-```
+Requiere PHP 8.2+, Composer, una base de datos compatible, Node compatible con la versión de Vite y npm. Usar los lockfiles incluidos. Los pasos siguientes están documentados; la instalación completa no pudo ejecutarse en el entorno de esta revisión.
 
-## Requisitos previos
+Backend, desde `business-management-api`:
 
-### Backend
-
-- PHP 8.2+
-- Composer 2+
-- SQLite (recomendado para entorno local rápido) o MySQL/MariaDB
-
-### Frontend
-
-- Node.js 20+
-- npm 10+
-
----
-
-## Instalación paso a paso
-
-## 1) Clonar y entrar al proyecto
-
-```bash
-git clone <URL_DEL_REPO>
-cd Business-Management
-```
-
-## 2) Instalar y configurar el backend (Laravel)
-
-```bash
-cd business-management-api
+```powershell
 composer install
-cp .env.example .env
+Copy-Item .env.example .env
 php artisan key:generate
-```
-
-### Base de datos (opción rápida con SQLite)
-
-```bash
-mkdir -p database
-touch database/database.sqlite
-```
-
-En `.env` deja o ajusta:
-
-```env
-DB_CONNECTION=sqlite
-```
-
-Luego ejecuta migraciones:
-
-```bash
 php artisan migrate
-```
-
-### Seeders iniciales (roles, admin, categorías y monedas)
-
-> Nota: el `DatabaseSeeder` actual referencia `ProductSeeder`, pero ese archivo no está presente. Por eso se recomienda ejecutar seeders individuales:
-
-```bash
-php artisan db:seed --class=RoleSeeder
-php artisan db:seed --class=AdminUserSeeder
-php artisan db:seed --class=CategorySeeder
-php artisan db:seed --class=CurrencySeeder
-```
-
-Credenciales admin creadas por seeder:
-
-- Email: `admin@example.com`
-- Password: `admin123`
-
-Levanta la API:
-
-```bash
 php artisan serve
 ```
 
-Por defecto quedará en `http://127.0.0.1:8000`.
+Ajustar la base de datos en `.env` antes de migrar. La autenticación pública por registro está deshabilitada; las cuentas se administran desde el sistema.
 
-## 3) Instalar y configurar el frontend (React)
+**No ejecutar seeders sobre producción:** los seeders existentes contienen credenciales de demostración pendientes de reemplazar por un proceso seguro de alta inicial. Para una base de desarrollo aislada, revisar `DatabaseSeeder.php` antes de ejecutar `php artisan db:seed`. El README anterior estaba desactualizado: `ProductSeeder` ya no se invoca.
 
-En otra terminal:
+Frontend, desde `business-management-frontend`:
 
-```bash
-cd business-management-frontend
-npm install
+```powershell
+npm ci
 ```
 
-Crea el archivo `.env` (si no existe) con:
+Crear `.env` con:
 
-```env
+```dotenv
 VITE_API_URL=http://127.0.0.1:8000/api
 ```
 
-Inicia el frontend:
+Después:
 
-```bash
+```powershell
 npm run dev
 ```
 
-Generalmente quedará en `http://127.0.0.1:5173`.
+El login ahora usa `VITE_API_URL`; el origen, HTTPS y CORS se deben configurar según el despliegue real. No subir `.env`, bases de datos, tokens ni certificados.
 
----
+## Verificación
 
-## ¿Cómo usarlo?
+```powershell
+# En business-management-frontend
+npm test
+npm run lint
+npm run build
 
-1. Abre el frontend en el navegador (`http://127.0.0.1:5173`).
-2. Inicia sesión con el usuario admin (`admin@example.com` / `admin123`) o registra un nuevo usuario.
-3. Empieza cargando:
-   - categorías,
-   - productos,
-   - clientes,
-   - y proveedores.
-4. Usa **POS** para crear ventas.
-5. Consulta **Dashboard** y **Reportes** para ver métricas y resultados.
-
-## Rutas API destacadas
-
-Todas bajo `/api`:
-
-- Públicas:
-  - `POST /register`
-  - `POST /login`
-- Protegidas:
-  - `GET /dashboard`
-  - CRUD de `products`, `categories`, `customers`, `sales`, `suppliers`, `purchase-orders`, `currencies`, `users` (según permisos)
-  - utilidades: exportaciones, movimientos de stock, estadísticas, etc.
-
-## Scripts útiles
-
-### Backend (`business-management-api`)
-
-```bash
-php artisan serve        # Servidor local API
-php artisan migrate      # Ejecutar migraciones
-php artisan test         # Ejecutar tests
+# En business-management-api
+php artisan test
 ```
 
-### Frontend (`business-management-frontend`)
+`npm test` ejecuta seis casos sobre los datos del emisor de documentos sin dependencias externas. No es una suite completa del ERP. Build, lint, migraciones y suite Laravel siguen pendientes de ejecutarse con sus dependencias y entorno configurados.
 
-```bash
-npm run dev              # Desarrollo
-npm run build            # Build producción
-npm run preview          # Previsualizar build
-npm run lint             # Linter
-```
+## Marca y datos del cliente
 
-## Solución de problemas rápida
-
-- **No conecta frontend con backend**
-  - Verifica `VITE_API_URL` en `business-management-frontend/.env`.
-  - Verifica que `php artisan serve` esté activo en puerto 8000.
-
-- **Error al hacer seed general**
-  - Si falla `php artisan db:seed`, usa seeders individuales (ver sección de instalación).
-
-- **401 / sesión expirada**
-  - Vuelve a iniciar sesión; el frontend limpia token automáticamente cuando expira.
-
----
-
-## Stack tecnológico
-
-- **Frontend:** React 19, Vite, Zustand, React Router, Tailwind CSS, Recharts.
-- **Backend:** Laravel 12, Sanctum, Eloquent ORM, Laravel Excel.
-- **Base de datos:** SQLite (default local), compatible con motores SQL configurables por `.env`.
+SICOVIA ERP es la marca del software. La empresa que aparece como emisora en un PDF es la empresa del usuario, nunca una dirección, NIT o dominio inventado del producto. Verificar marca y dominio antes de lanzamiento comercial.
 
 ## Licencia
 
-Libre uso.
+Se conserva la declaración original del repositorio: Libre uso.

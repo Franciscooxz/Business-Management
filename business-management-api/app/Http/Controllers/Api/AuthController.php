@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\LoginRequest;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -30,40 +28,6 @@ class AuthController extends Controller
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-
-    public function register(RegisterRequest $request): JsonResponse
-    {
-        $userRole = Role::where('name', 'user')->where('guard_name', 'web')->first()
-            ?? Role::where('guard_name', 'web')->first();
-
-        $user = User::create([
-            'name'      => $request->name,
-            'email'     => $request->email,
-            'password'  => $request->password,
-            'role_id'   => $userRole?->id,
-            'is_active' => true,
-        ]);
-
-        if ($userRole) {
-            $user->assignRole($userRole->name);
-        }
-
-        $user->load('role', 'company', 'roles');
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        // Auditoría: registro de nuevo usuario
-        AuditLog::record('created', $user, null, ['name' => $user->name, 'email' => $user->email]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Usuario registrado exitosamente.',
-            'data'    => [
-                'user'         => $this->formatUser($user),
-                'access_token' => $token,
-                'token_type'   => 'Bearer',
-            ],
-        ], 201);
-    }
 
     public function login(LoginRequest $request): JsonResponse
     {

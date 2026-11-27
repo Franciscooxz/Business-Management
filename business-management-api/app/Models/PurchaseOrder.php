@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseOrder extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToCompany;
 
     protected $fillable = [
         'order_number',
@@ -42,7 +43,7 @@ class PurchaseOrder extends Model
 
         static::creating(function ($purchaseOrder) {
             if (empty($purchaseOrder->order_number)) {
-                $lastOrder = PurchaseOrder::orderBy('id', 'desc')->first();
+                $lastOrder = PurchaseOrder::withoutGlobalScope('company')->orderBy('id', 'desc')->first();
                 $nextNumber = $lastOrder ? (int) substr($lastOrder->order_number, 3) + 1 : 1;
                 $purchaseOrder->order_number = 'PO-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
             }

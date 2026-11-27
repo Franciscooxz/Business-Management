@@ -1,3 +1,4 @@
+import useAuthStore from '../store/authStore';
 import { useEffect, useState } from 'react';
 import { Plus, Package, Calendar, DollarSign, Truck, CheckCircle, Clock, XCircle, Eye, Download } from 'lucide-react';
 import api from '../api/axios';
@@ -75,7 +76,7 @@ export default function PurchaseOrdersPage() {
       const response = await api.get(`/purchase-orders/${orderId}`);
       const order = response.data.data;
       
-      const doc = generatePurchaseOrderPDF(order);
+      const doc = generatePurchaseOrderPDF(order, useAuthStore.getState().company);
       downloadPDF(doc, `Orden-Compra-${order.order_number}.pdf`);
       
       showSuccess('Orden de compra descargada correctamente');

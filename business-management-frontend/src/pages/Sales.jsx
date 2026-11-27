@@ -1,3 +1,4 @@
+import useAuthStore from '../store/authStore';
 import { useEffect, useState } from 'react';
 import { Eye, Calendar, ShoppingBag, Download, XCircle, Search, Filter, FileSpreadsheet } from 'lucide-react';
 import api from '../api/axios';
@@ -77,7 +78,7 @@ export default function Sales() {
       const response = await api.get(`/sales/${saleId}`);
       const sale = response.data.data;
       
-      const doc = generateSaleInvoice(sale);
+      const doc = generateSaleInvoice(sale, useAuthStore.getState().company);
       downloadPDF(doc, `Factura-${sale.id.toString().padStart(6, '0')}.pdf`);
       
       showSuccess('Factura descargada correctamente');

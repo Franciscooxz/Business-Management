@@ -336,7 +336,7 @@ export default function AdminUsers() {
                           ) : (
                             <span className="flex items-center gap-1 text-violet-600 dark:text-violet-400 text-xs font-medium">
                               <Shield className="w-3.5 h-3.5" />
-                              Adminova
+                              SICOVIA ERP
                             </span>
                           )}
                         </td>

@@ -108,7 +108,7 @@ export default function ReportsPage() {
       
       doc.setTextColor(107, 114, 128);
       doc.setFontSize(8);
-      doc.text('Business Manager - Sistema de Gestión', pageWidth / 2, pageHeight - 12, { align: 'center' });
+      doc.text('SICOVIA ERP - Sistema de Gestión', pageWidth / 2, pageHeight - 12, { align: 'center' });
       doc.text('Documento generado electrónicamente', pageWidth / 2, pageHeight - 8, { align: 'center' });
       
       // Descargar

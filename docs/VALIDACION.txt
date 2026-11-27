@@ -1,0 +1,16 @@
+SICOVIA ERP — verificación de limpieza inicial, 27 de noviembre de 2026
+
+APROBADO
+- node --test tests/companyInfo.test.js / npm test: 6 pruebas, 0 fallos.
+- node --check: 19 archivos JS fuente, 0 errores.
+- php -l: 192 archivos PHP de app/bootstrap/config/database/routes/tests, 0 errores.
+- Grafo de imports relativos: 90 archivos fuente alcanzables desde main.jsx, 0 imports faltantes, 0 huérfanos detectados; sin import.meta.glob ni imports dinámicos no literales detectados.
+- Nombres npm: package.json, raíz de package-lock.json y packages[''] coherentes: sicovia-erp.
+
+NO EJECUTADO
+- Instalación completa de dependencias, build, ESLint, migraciones, suite Laravel, navegador y render visual de PDF.
+- Integración DIAN, pruebas financieras completas, concurrencia de SQL, recuperación y producción.
+
+La sintaxis JS comprobada no incluye parseo JSX. El análisis de imports es estático y no demuestra ejecución. La revisión anterior no completó npm ci offline por dependencias faltantes; esta copia no incluye vendor ni node_modules.
+
+El nombre visible y la limpieza inicial están aplicados. Los bloqueos críticos de seguridad e integridad siguen en docs/PLAN_MAESTRO.md. No se ha modificado el repositorio remoto.

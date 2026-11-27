@@ -1,9 +1,10 @@
 {
-  "name": "adminova",
+  "name": "sicovia-erp",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test tests/companyInfo.test.js",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",

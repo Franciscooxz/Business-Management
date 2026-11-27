@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000/api',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -21,28 +21,6 @@ const useAuthStore = create(
 
       login: async (email, password) => {
         const response = await api.post('/login', { email, password });
-
-        const { user, access_token: token } = response.data.data;
-        const company = user.company ?? null;
-        const permissions = user.permissions ?? [];
-
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(user));
-
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-        set({ user, token, company, permissions, isAuthenticated: true });
-
-        return { user, token };
-      },
-
-      register: async (name, email, password) => {
-        const response = await api.post('/register', {
-          name,
-          email,
-          password,
-          password_confirmation: password,
-        });
 
         const { user, access_token: token } = response.data.data;
         const company = user.company ?? null;

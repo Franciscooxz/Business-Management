@@ -1,17 +1,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { companyInfoForDocument } from './companyInfo.js';
 
-// Configuración de la empresa (puedes moverlo a un archivo de config)
-const COMPANY_INFO = {
-  name: 'Business Manager',
-  address: 'Calle 123 #45-67, Cartagena',
-  city: 'Cartagena, Bolívar',
-  country: 'Colombia',
-  phone: '+57 300 123 4567',
-  email: 'contacto@businessmanager.com',
-  website: 'www.businessmanager.com',
-  taxId: 'NIT: 900.123.456-7',
-};
 
 // Colores corporativos
 const COLORS = {
@@ -25,7 +15,8 @@ const COLORS = {
 /**
  * Generar factura de venta
  */
-export const generateSaleInvoice = (sale) => {
+export const generateSaleInvoice = (sale, company) => {
+  const COMPANY_INFO = companyInfoForDocument(company);
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.width;
   const pageHeight = doc.internal.pageSize.height;
@@ -197,7 +188,8 @@ export const generateSaleInvoice = (sale) => {
 /**
  * Generar orden de compra PDF
  */
-export const generatePurchaseOrderPDF = (order) => {
+export const generatePurchaseOrderPDF = (order, company) => {
+  const COMPANY_INFO = companyInfoForDocument(company);
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.width;
   const pageHeight = doc.internal.pageSize.height;
@@ -354,9 +346,3 @@ export const downloadPDF = (doc, filename) => {
   doc.save(filename);
 };
 
-/**
- * Previsualizar PDF
- */
-export const previewPDF = (doc) => {
-  window.open(doc.output('bloburl'), '_blank');
-};

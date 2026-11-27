@@ -45,7 +45,7 @@ export default function Login() {
           {/* Logo */}
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl shadow-lg mb-6">
-              <span className="text-white font-bold text-2xl">A</span>
+              <span className="text-white font-bold text-2xl">S</span>
             </div>
             <h2 className="text-3xl font-bold text-gray-900 mb-2">
               Bienvenido de nuevo
@@ -157,29 +157,12 @@ export default function Login() {
         <div className="relative h-full flex flex-col items-center justify-center p-12 text-white">
           <div className="max-w-lg">
             <h1 className="text-5xl font-bold mb-6">
-              Adminova
+              SICOVIA ERP
             </h1>
             <p className="text-xl text-blue-100 leading-relaxed mb-8">
               Sistema completo de gestión empresarial. Controla inventario, ventas, contabilidad y más desde una sola plataforma.
             </p>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="text-3xl font-bold mb-1">1000+</div>
-                <div className="text-blue-200 text-sm">Productos</div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="text-3xl font-bold mb-1">50+</div>
-                <div className="text-blue-200 text-sm">Usuarios</div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="text-3xl font-bold mb-1">24/7</div>
-                <div className="text-blue-200 text-sm">Disponible</div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="text-3xl font-bold mb-1">100%</div>
-                <div className="text-blue-200 text-sm">Seguro</div>
-              </div>
-            </div>
+            <p className="text-sm text-blue-100">ERP para empresas colombianas.</p>
           </div>
         </div>
       </div>

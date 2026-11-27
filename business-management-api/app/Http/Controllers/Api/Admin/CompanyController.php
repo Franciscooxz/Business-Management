@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * CompanyController — solo accesible para super_admin
- * Gestión global de empresas del SaaS Adminova
+ * Gestión global de empresas del SaaS SICOVIA ERP
  */
 class CompanyController extends Controller
 {

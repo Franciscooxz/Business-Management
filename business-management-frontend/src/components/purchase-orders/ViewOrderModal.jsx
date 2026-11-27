@@ -1,3 +1,4 @@
+import useAuthStore from '../../store/authStore';
 import { X, Truck, Calendar, DollarSign, Package, User, Clock, CheckCircle, XCircle, Download } from 'lucide-react';
 import { generatePurchaseOrderPDF, downloadPDF } from '../../utils/pdfGenerator';
 
@@ -5,7 +6,7 @@ export default function ViewOrderModal({ order, onClose }) {
 
     const handleDownloadPDF = () => {
       try {
-        const doc = generatePurchaseOrderPDF(order);
+        const doc = generatePurchaseOrderPDF(order, useAuthStore.getState().company);
         downloadPDF(doc, `Orden-Compra-${order.order_number}.pdf`);
       } catch (error) {
         console.error('Error al generar PDF:', error);

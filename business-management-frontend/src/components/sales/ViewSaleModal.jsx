@@ -1,10 +1,11 @@
+import useAuthStore from '../../store/authStore';
 import { X, ShoppingCart, Calendar, DollarSign, User, CreditCard, Package, Download } from 'lucide-react';
 import { generateSaleInvoice, downloadPDF } from '../../utils/pdfGenerator';
 
 export default function ViewSaleModal({ sale, onClose }) {
   const handleDownloadInvoice = () => {
     try {
-      const doc = generateSaleInvoice(sale);
+      const doc = generateSaleInvoice(sale, useAuthStore.getState().company);
       downloadPDF(doc, `Factura-${sale.id.toString().padStart(6, '0')}.pdf`);
     } catch (error) {
       console.error('Error al generar factura:', error);
