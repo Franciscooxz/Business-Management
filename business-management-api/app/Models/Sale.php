@@ -12,6 +12,7 @@ class Sale extends Model
 
     protected $fillable = [
         'company_id',
+        'number',
         'customer_id',
         'third_party_id',
         'electronic_invoice_id',

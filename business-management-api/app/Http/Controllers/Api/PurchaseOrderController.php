@@ -7,6 +7,7 @@ use App\Http\Requests\StorePurchaseOrderRequest;
 use App\Rules\CompanyRules;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Services\Idempotency\IdempotencyGuard;
 use App\Services\Inventory\KardexService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderController extends Controller
 {
-    public function __construct(private KardexService $kardex) {}
+    public function __construct(
+        private KardexService $kardex,
+        private IdempotencyGuard $idempotency,
+    ) {}
 
     /**
      * Listar órdenes de compra
@@ -145,6 +149,24 @@ class PurchaseOrderController extends Controller
                 ], 400));
             }
 
+            $idempotencyKey = IdempotencyGuard::keyFrom($request);
+            $replay = $this->idempotency->claim(
+                (int) $order->company_id,
+                'purchase_receive',
+                $idempotencyKey,
+                (int) $order->id,
+            );
+            if ($replay) {
+                $replay->load(['supplier', 'user', 'currency', 'items.product']);
+
+                return response()->json([
+                    'success' => true,
+                    'idempotent' => true,
+                    'message' => 'Esta recepción ya se había registrado.',
+                    'data' => $replay,
+                ]);
+            }
+
             $lines = [];
             foreach ($request->items as $itemData) {
                 $item = PurchaseOrderItem::query()
@@ -200,6 +222,7 @@ class PurchaseOrderController extends Controller
             }
 
             $order->load(['supplier', 'user', 'currency', 'items.product']);
+            $this->idempotency->complete((int) $order->company_id, 'purchase_receive', $idempotencyKey, $order);
 
             return response()->json([
                 'success' => true,

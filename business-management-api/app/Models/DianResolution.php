@@ -50,19 +50,29 @@ class DianResolution extends Model
             && $this->current_number < $this->to_number;
     }
 
-    /** Obtiene el siguiente consecutivo y lo reserva (safe para concurrencia) */
+    /** Reserva el siguiente consecutivo bloqueando la resolución. */
     public function getNextNumber(): int
     {
-        if ($this->current_number >= $this->to_number) {
-            throw new \RuntimeException(
-                "La resolución {$this->resolution_number} no tiene números disponibles."
-            );
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $query = static::query()->whereKey($this->id);
+            $driver = $this->getConnection()->getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb', 'pgsql'], true)) {
+                $query->lockForUpdate();
+            }
 
-        $next = $this->current_number + 1;
-        $this->increment('current_number');
-        $this->refresh();
-        return $next;
+            $resolution = $query->firstOrFail();
+            if ((int) $resolution->current_number >= (int) $resolution->to_number) {
+                throw new \RuntimeException(
+                    "La resolución {$resolution->resolution_number} no tiene números disponibles."
+                );
+            }
+
+            $next = (int) $resolution->current_number + 1;
+            $resolution->update(['current_number' => $next]);
+            $this->setAttribute('current_number', $next);
+
+            return $next;
+        });
     }
 
     /** Forma el número completo con prefijo */

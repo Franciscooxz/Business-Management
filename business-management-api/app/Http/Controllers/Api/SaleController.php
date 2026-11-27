@@ -11,6 +11,7 @@ use App\Models\ElectronicInvoiceItem;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\ThirdParty;
+use App\Services\Idempotency\IdempotencyGuard;
 use App\Services\Sales\SaleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,20 @@ class SaleController extends Controller
      */
     public function store(StoreSaleRequest $request)
     {
-        $sale = $this->sales->place($request->validated(), $request->user());
+        $result = $this->sales->place(
+            $request->validated(),
+            $request->user(),
+            IdempotencyGuard::keyFrom($request),
+        );
+        $sale = $result['sale'];
+
+        if ($result['replayed']) {
+            return (new SaleResource($sale))->additional([
+                'success' => true,
+                'idempotent' => true,
+                'message' => 'Esta venta ya se había registrado.',
+            ])->response()->setStatusCode(200);
+        }
 
         $invoiceData = null;
         if ($request->boolean('generate_invoice') && $sale->company_id) {
@@ -97,10 +111,9 @@ class SaleController extends Controller
             $buyerDocT = $buyer?->document_type   ?? 'CC';
             $buyerEmail= $buyer?->email            ?? $sale->customer_email;
 
-            // Siguiente número de factura
-            $nextNumber = ($resolution->current_number ?? $resolution->from_number ?? 1);
+            $nextNumber = $resolution->getNextNumber();
             $prefix     = $resolution->prefix ?? 'FV';
-            $fullNumber = $prefix . '-' . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
+            $fullNumber = $prefix.'-'.str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
 
             // Calcular totales de IVA desde los ítems
             $subtotal = (float) $sale->subtotal;
@@ -149,9 +162,6 @@ class SaleController extends Controller
                     'total'        => $itemTotal,
                 ]);
             }
-
-            // Actualizar consecutive en la resolución
-            $resolution->increment('current_number');
 
             // Vincular factura a la venta
             $sale->update(['electronic_invoice_id' => $invoice->id]);

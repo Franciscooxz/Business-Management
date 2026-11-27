@@ -11,6 +11,7 @@ class SaleResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'number' => $this->number,
             'customer_id' => $this->customer_id,
             'customer_name' => $this->customer_name ?? $this->customer?->name,
             'customer_email' => $this->customer_email ?? $this->customer?->email,

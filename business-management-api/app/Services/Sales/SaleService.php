@@ -7,6 +7,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\Documents\DocumentNumber;
+use App\Services\Idempotency\IdempotencyGuard;
 use App\Services\Inventory\KardexService;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,11 +29,24 @@ use Illuminate\Validation\ValidationException;
  */
 class SaleService
 {
-    public function __construct(private KardexService $kardex) {}
+    public function __construct(
+        private KardexService $kardex,
+        private DocumentNumber $numbers,
+        private IdempotencyGuard $idempotency,
+    ) {}
 
-    public function place(array $data, User $user): Sale
+    public function place(array $data, User $user, ?string $idempotencyKey = null): array
     {
-        return DB::transaction(function () use ($data, $user) {
+        return DB::transaction(function () use ($data, $user, $idempotencyKey) {
+            $companyId = (int) $user->company_id;
+            $replay = $this->idempotency->claim($companyId, 'sale', $idempotencyKey);
+            if ($replay instanceof Sale) {
+                return [
+                    'sale' => $replay->load(['customer', 'user', 'items.product']),
+                    'replayed' => true,
+                ];
+            }
+
             $quantities = $this->quantitiesByProduct($data['items']);
             $products = $this->lockProducts(array_keys($quantities));
             $quote = $this->quote($data, $products);
@@ -48,6 +63,7 @@ class SaleService
             }
 
             $sale = Sale::create([
+                'number' => $this->numbers->format($companyId, 'sale', 'VT-'),
                 'company_id' => $user->company_id,
                 'customer_id' => $data['customer_id'] ?? null,
                 'third_party_id' => $data['third_party_id'] ?? null,
@@ -79,7 +95,12 @@ class SaleService
                 $this->move($productId, $user->id, 'venta', $quantity, $sale->id, "Venta #{$sale->id}");
             }
 
-            return $sale->load('items');
+            $this->idempotency->complete($companyId, 'sale', $idempotencyKey, $sale);
+
+            return [
+                'sale' => $sale->load('items'),
+                'replayed' => false,
+            ];
         }, 3);
     }
 

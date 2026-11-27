@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Search, Plus, Minus, Trash2, ShoppingCart, User,
   DollarSign, Receipt, X, FileText, CheckCircle, AlertTriangle,
@@ -16,6 +16,7 @@ export default function POS() {
   const [search, setSearch]           = useState('');
   const [loading, setLoading]         = useState(false);
   const [processing, setProcessing]   = useState(false);
+  const saleKey                       = useRef(crypto.randomUUID());
 
   // Datos de la venta
   const [selectedCustomer, setSelectedCustomer]   = useState(null);
@@ -172,7 +173,9 @@ export default function POS() {
         generate_invoice: generateInvoice,
       };
 
-      const response = await api.post('/sales', saleData);
+      const response = await api.post('/sales', saleData, {
+        headers: { 'Idempotency-Key': saleKey.current },
+      });
       const invoiceInfo = response.data?.invoice ?? null;
 
       if (invoiceInfo) {
@@ -196,6 +199,7 @@ export default function POS() {
       setDiscount(0);
       setNotes('');
       fetchProducts();
+      saleKey.current = crypto.randomUUID();
     } catch (error) {
       showError(error.response?.data?.message || 'Error al procesar la venta');
     } finally {

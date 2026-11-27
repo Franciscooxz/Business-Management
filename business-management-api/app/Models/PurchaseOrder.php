@@ -42,11 +42,21 @@ class PurchaseOrder extends Model
         parent::boot();
 
         static::creating(function ($purchaseOrder) {
-            if (empty($purchaseOrder->order_number)) {
-                $lastOrder = PurchaseOrder::withoutGlobalScope('company')->orderBy('id', 'desc')->first();
-                $nextNumber = $lastOrder ? (int) substr($lastOrder->order_number, 3) + 1 : 1;
-                $purchaseOrder->order_number = 'PO-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+            if (empty($purchaseOrder->company_id) && auth()->check() && auth()->user()->company_id) {
+                $purchaseOrder->company_id = auth()->user()->company_id;
             }
+
+            if (! empty($purchaseOrder->order_number)) {
+                return;
+            }
+
+            $companyId = (int) ($purchaseOrder->company_id ?? 0);
+            if ($companyId === 0) {
+                throw new \RuntimeException('La orden de compra no tiene empresa.');
+            }
+
+            $purchaseOrder->order_number = app(\App\Services\Documents\DocumentNumber::class)
+                ->format($companyId, 'purchase_order', 'PO-', 5);
         });
     }
 

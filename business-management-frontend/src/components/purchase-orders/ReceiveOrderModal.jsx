@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { X, CheckCircle, Package } from 'lucide-react';
 import api from '../../api/axios';
 import { showSuccess, showError } from '../../utils/toast';
@@ -16,6 +16,7 @@ export default function ReceiveOrderModal({ order, onClose }) {
   );
   const [receivedDate, setReceivedDate] = useState(new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const receiveKey = useRef(crypto.randomUUID());
 
   const updateQuantity = (itemId, value) => {
     setItems(items.map(item => {
@@ -54,6 +55,8 @@ export default function ReceiveOrderModal({ order, onClose }) {
       await api.post(`/purchase-orders/${order.id}/receive`, {
         items: itemsToReceive,
         received_date: receivedDate,
+      }, {
+        headers: { 'Idempotency-Key': receiveKey.current },
       });
       showSuccess('Mercancía recibida correctamente');
       onClose();

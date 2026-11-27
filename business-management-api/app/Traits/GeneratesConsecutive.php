@@ -2,7 +2,8 @@
 
 namespace App\Traits;
 
-use Illuminate\Support\Facades\DB;
+use App\Services\Documents\DocumentNumber;
+use RuntimeException;
 
 trait GeneratesConsecutive
 {
@@ -27,22 +28,18 @@ trait GeneratesConsecutive
 
     protected static function nextConsecutive($model): int
     {
-        $query = DB::table((new static())->getTable());
-
-        foreach (static::getConsecutiveGroupBy() as $column) {
-            if (!empty($model->{$column})) {
-                $query->where($column, $model->{$column});
-            }
+        $companyId = (int) ($model->company_id ?? 0);
+        if ($companyId === 0) {
+            throw new RuntimeException('El documento no tiene empresa para asignar consecutivo.');
         }
 
+        $series = (new static())->getTable();
         if (method_exists(static::class, 'getConsecutiveExtraGroupBy')) {
             foreach (static::getConsecutiveExtraGroupBy() as $column) {
-                if (!empty($model->{$column})) {
-                    $query->where($column, $model->{$column});
-                }
+                $series .= ':'.($model->{$column} ?? '');
             }
         }
 
-        return ((int) $query->max(static::getConsecutiveColumn())) + 1;
+        return app(DocumentNumber::class)->next($companyId, $series);
     }
 }
