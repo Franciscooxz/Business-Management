@@ -24,12 +24,13 @@ class StoreSaleRequest extends FormRequest
             'items.*.product_id' => ['required', CompanyRules::exists('products')],
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
+            // La cabecera se recalcula en el servidor. Estos campos deben coincidir con ese cálculo.
             'subtotal' => 'required|numeric|min:0',
             'tax' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'total' => 'required|numeric|min:0',
             'payment_method' => 'required|in:efectivo,tarjeta,transferencia',
-            'status' => 'nullable|in:completada,pendiente,cancelada',
+            'status' => 'nullable|in:completada,pendiente',
             'notes' => 'nullable|string|max:1000',
         ];
     }

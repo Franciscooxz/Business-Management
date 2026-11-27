@@ -10,20 +10,14 @@ use App\Models\ElectronicInvoice;
 use App\Models\ElectronicInvoiceItem;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\Product;
 use App\Models\ThirdParty;
-use App\Services\StockService;
+use App\Services\Sales\SaleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SaleController extends Controller
 {
-    protected $stockService;
-
-    public function __construct(StockService $stockService = null)
-    {
-        $this->stockService = $stockService;
-    }
+    public function __construct(private SaleService $sales) {}
 
     /**
      * Listar ventas con filtros
@@ -57,84 +51,27 @@ class SaleController extends Controller
      */
     public function store(StoreSaleRequest $request)
     {
-        return DB::transaction(function () use ($request) {
+        $sale = $this->sales->place($request->validated(), $request->user());
 
-            // ── Validar stock ─────────────────────────────────────────────────
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                if ($product->stock < $item['quantity']) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Stock insuficiente para «{$product->name}». Disponible: {$product->stock}",
-                    ], 400);
-                }
-            }
+        $invoiceData = null;
+        if ($request->boolean('generate_invoice') && $sale->company_id) {
+            $invoiceData = $this->createDraftInvoice($sale, $request, (int) $sale->company_id);
+        }
 
-            $companyId = auth()->user()->company_id;
+        $sale->load(['customer', 'user', 'items.product']);
 
-            // ── Crear la venta ────────────────────────────────────────────────
-            $sale = Sale::create([
-                'company_id'      => $companyId,
-                'customer_id'     => $request->customer_id,
-                'third_party_id'  => $request->third_party_id,
-                'customer_name'   => $request->customer_name,
-                'customer_email'  => $request->customer_email,
-                'customer_phone'  => $request->customer_phone,
-                'user_id'         => auth()->id(),
-                'subtotal'        => $request->subtotal,
-                'tax'             => $request->tax ?? 0,
-                'discount'        => $request->discount ?? 0,
-                'total'           => $request->total,
-                'payment_method'  => $request->payment_method,
-                'status'          => $request->status ?? 'completada',
-                'notes'           => $request->notes,
-            ]);
+        $responseData = (new SaleResource($sale))->additional([
+            'success' => true,
+            'message' => 'Venta procesada exitosamente.',
+        ])->response()->setStatusCode(201);
 
-            // ── Crear items y descontar stock ─────────────────────────────────
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
+        if ($invoiceData) {
+            $data = $responseData->getData(true);
+            $data['invoice'] = $invoiceData;
+            $responseData->setData($data);
+        }
 
-                SaleItem::create([
-                    'sale_id'      => $sale->id,
-                    'product_id'   => $product->id,
-                    'product_name' => $product->name,
-                    'quantity'     => $item['quantity'],
-                    'price'        => $item['price'],
-                    'subtotal'     => $item['quantity'] * $item['price'],
-                ]);
-
-                $product->decrement('stock', $item['quantity']);
-
-                if ($this->stockService) {
-                    $this->stockService->registerMovement(
-                        $product->id, auth()->id(), 'venta',
-                        -$item['quantity'], "Venta #{$sale->id}"
-                    );
-                }
-            }
-
-            // ── Generar Factura Electrónica DIAN (si se solicitó) ─────────────
-            $invoiceData = null;
-            if ($request->boolean('generate_invoice') && $companyId) {
-                $invoiceData = $this->createDraftInvoice($sale, $request, $companyId);
-            }
-
-            $sale->load(['customer', 'user', 'items.product']);
-
-            $responseData = (new SaleResource($sale))->additional([
-                'success' => true,
-                'message' => 'Venta procesada exitosamente.',
-            ])->response()->setStatusCode(201);
-
-            // Si se generó factura, agregar info al response
-            if ($invoiceData) {
-                $data = $responseData->getData(true);
-                $data['invoice'] = $invoiceData;
-                $responseData->setData($data);
-            }
-
-            return $responseData;
-        });
+        return $responseData;
     }
 
     /**
@@ -241,31 +178,9 @@ class SaleController extends Controller
 
     public function cancel(string $id)
     {
-        return DB::transaction(function () use ($id) {
-            $sale = Sale::with('items')->findOrFail($id);
+        $sale = $this->sales->cancel((int) $id, auth()->user());
 
-            if ($sale->status === 'cancelada') {
-                return response()->json(['success' => false, 'message' => 'La venta ya estaba cancelada.'], 400);
-            }
-
-            foreach ($sale->items as $item) {
-                $product = Product::find($item->product_id);
-                if ($product) {
-                    $product->increment('stock', $item->quantity);
-                    if ($this->stockService) {
-                        $this->stockService->registerMovement(
-                            $product->id, auth()->id(), 'devolucion_venta',
-                            $item->quantity, "Cancelación de venta #{$sale->id}"
-                        );
-                    }
-                }
-            }
-
-            $sale->update(['status' => 'cancelada']);
-            $sale->load(['customer', 'user', 'items.product']);
-
-            return (new SaleResource($sale))->additional(['success' => true, 'message' => 'Venta cancelada.']);
-        });
+        return (new SaleResource($sale))->additional(['success' => true, 'message' => 'Venta cancelada.']);
     }
 
     public function statistics(Request $request)
