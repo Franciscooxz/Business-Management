@@ -149,6 +149,15 @@ return new class extends Migration
      */
     private function addIndexIfNotExists(Blueprint $table, string $tableName, array $columns, string $indexName): void
     {
+        if (Schema::getConnection()->getDriverName() !== 'mysql') {
+            $existingIndexes = collect(Schema::getIndexes($tableName))->pluck('name')->all();
+            if (! in_array($indexName, $existingIndexes, true)) {
+                $table->index($columns, $indexName);
+            }
+
+            return;
+        }
+
         try {
             // MySQL: SHOW INDEX FROM `table`
             $existingIndexes = collect(DB::select("SHOW INDEX FROM `{$tableName}`"))

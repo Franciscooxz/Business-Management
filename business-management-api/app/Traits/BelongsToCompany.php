@@ -21,8 +21,9 @@ trait BelongsToCompany
     {
         // ── Global Scope de empresa ───────────────────────────────────────────
         static::addGlobalScope('company', function (Builder $query) {
-            // No aplicar en consola (seeders, migraciones, comandos artisan)
-            if (app()->runningInConsole()) {
+            // Seeders y comandos artisan no tienen un usuario de petición.
+            // Las pruebas sí deben aplicar el filtro para poder demostrar el aislamiento.
+            if (app()->runningInConsole() && ! app()->runningUnitTests()) {
                 return;
             }
 
