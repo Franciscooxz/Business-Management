@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\Auth\AccessRevoker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -155,6 +156,10 @@ class CompanyController extends Controller
             'plan', 'tipo_persona', 'regimen_tributario', 'is_active',
         ]));
 
+        if (! $company->is_active) {
+            AccessRevoker::revokeCompany($company->id);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Empresa actualizada.',
@@ -166,6 +171,10 @@ class CompanyController extends Controller
     {
         $company = Company::findOrFail($id);
         $company->update(['is_active' => ! $company->is_active]);
+
+        if (! $company->is_active) {
+            AccessRevoker::revokeCompany($company->id);
+        }
 
         $status = $company->is_active ? 'activada' : 'desactivada';
 

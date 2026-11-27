@@ -13,6 +13,7 @@ use App\Models\ThirdParty;
 use App\Models\User;
 use App\Services\Accounting\JournalEntryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -195,6 +196,7 @@ class CompanyReferenceTest extends TestCase
             'password' => 'secret-secret',
             'company_id' => $company->id,
         ]);
+        $user->assignRole(Role::findOrCreate('admin', 'web'));
 
         return [$company, $user];
     }

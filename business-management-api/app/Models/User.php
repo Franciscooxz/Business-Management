@@ -27,6 +27,10 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -53,7 +57,11 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role && $this->role->name === 'admin';
+        if ($this->hasRole('super_admin') || $this->hasRole('admin')) {
+            return true;
+        }
+
+        return $this->role && in_array($this->role->name, ['admin', 'super_admin'], true);
     }
 
     public function sales()

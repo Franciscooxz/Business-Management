@@ -39,7 +39,7 @@ Route::post('/login', [AuthController::class, 'login']);
 // Registro deshabilitado — los usuarios los crea el super_admin desde el panel
 
 // ── Rutas protegidas (autenticación + throttle general 60/min) ──────────────
-Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
 
     // Autenticación
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -73,13 +73,13 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::apiResource('suppliers', SupplierController::class);
 
         // Purchase Orders
-        Route::post('purchase-orders/{id}/receive', [PurchaseOrderController::class, 'receive']);
-        Route::post('purchase-orders/{id}/cancel',  [PurchaseOrderController::class, 'cancel']);
+        Route::post('purchase-orders/{id}/receive', [PurchaseOrderController::class, 'receive'])->middleware('permission:purchases.receive');
+        Route::post('purchase-orders/{id}/cancel',  [PurchaseOrderController::class, 'cancel'])->middleware('permission:purchases.edit');
         Route::apiResource('purchase-orders', PurchaseOrderController::class)->except(['update']);
 
         // Sales
         Route::get('sales-statistics', [SaleController::class, 'statistics']);
-        Route::post('sales/{id}/cancel', [SaleController::class, 'cancel']);
+        Route::post('sales/{id}/cancel', [SaleController::class, 'cancel'])->middleware('permission:sales.cancel');
         Route::apiResource('sales', SaleController::class)->except(['update']);
 
         // Categorías (todos pueden ver, solo admin puede crear/editar/eliminar)
@@ -98,7 +98,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         });
 
         // Productos
-        Route::get('products/export', [ProductController::class, 'export']);
+        Route::get('products/export', [ProductController::class, 'export'])->middleware('permission:reports.export');
         Route::apiResource('products', ProductController::class);
 
         Route::middleware('role:admin')->group(function () {
@@ -109,11 +109,11 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
         // Movimientos de stock
         Route::get('products/{id}/stock-movements',  [StockMovementController::class, 'getProductMovements']);
-        Route::post('products/{id}/stock-movements', [StockMovementController::class, 'createMovement']);
+        Route::post('products/{id}/stock-movements', [StockMovementController::class, 'createMovement'])->middleware('permission:inventory.adjust');
 
         Route::middleware('role:admin')->group(function () {
             Route::get('stock-movements',        [StockMovementController::class, 'index']);
-            Route::get('stock-movements/export', [StockMovementController::class, 'export']);
+            Route::get('stock-movements/export', [StockMovementController::class, 'export'])->middleware('permission:reports.export');
         });
 
 
@@ -126,16 +126,17 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::get('puc/tree', [PucAccountController::class, 'tree']);
             Route::apiResource('puc', PucAccountController::class)->except(['destroy']);
 
-            Route::post('vouchers/{voucher}/post',    [VoucherController::class, 'post']);
-            Route::post('vouchers/{voucher}/reverse', [VoucherController::class, 'reverse']);
-            Route::apiResource('vouchers', VoucherController::class)->except(['update', 'destroy']);
+            Route::post('vouchers/{voucher}/post',    [VoucherController::class, 'post'])->middleware('permission:accounting.post');
+            Route::post('vouchers/{voucher}/reverse', [VoucherController::class, 'reverse'])->middleware('permission:accounting.post');
+            Route::post('vouchers', [VoucherController::class, 'store'])->middleware('permission:accounting.create');
+            Route::apiResource('vouchers', VoucherController::class)->except(['store', 'update', 'destroy']);
         });
 
         // ── INVENTARIO — KARDEX ───────────────────────────────────────────────
         Route::prefix('inventory')->group(function () {
             Route::get('kardex/{productId}',  [KardexController::class, 'show']);
             Route::get('movements',           [KardexController::class, 'index']);
-            Route::post('movements',          [KardexController::class, 'store']);
+            Route::post('movements',          [KardexController::class, 'store'])->middleware('permission:inventory.adjust');
             Route::get('movements/types',     [KardexController::class, 'types']);
             Route::get('stock-alerts',        [KardexController::class, 'stockAlerts']);
         });
@@ -170,15 +171,16 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
             Route::get('movements/types',                   [TreasuryMovementController::class, 'types']);
             Route::get('movements/cash-flow',               [TreasuryMovementController::class, 'cashFlow']);
-            Route::post('movements/{movement}/reverse',     [TreasuryMovementController::class, 'reverse']);
-            Route::apiResource('movements', TreasuryMovementController::class)->except(['update', 'destroy']);
+            Route::post('movements/{movement}/reverse',     [TreasuryMovementController::class, 'reverse'])->middleware('permission:treasury.edit');
+            Route::post('movements',                        [TreasuryMovementController::class, 'store'])->middleware('permission:treasury.create');
+            Route::apiResource('movements', TreasuryMovementController::class)->except(['store', 'update', 'destroy']);
 
             Route::get('accounts-receivable/aging',                              [AccountsReceivableController::class, 'aging']);
-            Route::post('accounts-receivable/{accountsReceivable}/pay',          [AccountsReceivableController::class, 'pay']);
+            Route::post('accounts-receivable/{accountsReceivable}/pay',          [AccountsReceivableController::class, 'pay'])->middleware('permission:treasury.create');
             Route::apiResource('accounts-receivable', AccountsReceivableController::class)->except(['update', 'destroy']);
 
             Route::get('accounts-payable/aging',                                 [AccountsPayableController::class, 'aging']);
-            Route::post('accounts-payable/{accountsPayable}/pay',                [AccountsPayableController::class, 'pay']);
+            Route::post('accounts-payable/{accountsPayable}/pay',                [AccountsPayableController::class, 'pay'])->middleware('permission:treasury.create');
             Route::apiResource('accounts-payable', AccountsPayableController::class)->except(['update', 'destroy']);
         });
 
@@ -191,7 +193,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
             Route::apiResource('employees', EmployeeController::class);
 
-            Route::post('periods/{period}/calculate',        [PayrollPeriodController::class, 'calculate']);
+            Route::post('periods/{period}/calculate',        [PayrollPeriodController::class, 'calculate'])->middleware('permission:payroll.calculate');
             Route::patch('periods/{period}/items/{item}',    [PayrollPeriodController::class, 'updateItem']);
             Route::post('periods/{period}/cancel',           [PayrollPeriodController::class, 'cancel']);
             Route::apiResource('periods', PayrollPeriodController::class)->except(['update', 'destroy']);
@@ -220,7 +222,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
         // ── REPORTES FINANCIEROS (throttle reducido: 20 req/min) ─────────────
         // Los reportes son queries pesadas; limitamos para proteger el servidor
-        Route::prefix('reports')->middleware('throttle:20,1')->group(function () {
+        Route::prefix('reports')->middleware(['permission:reports.view', 'throttle:20,1'])->group(function () {
             Route::get('trial-balance',    [FinancialReportController::class, 'trialBalance']);
             Route::get('balance-sheet',    [FinancialReportController::class, 'balanceSheet']);
             Route::get('income-statement', [FinancialReportController::class, 'incomeStatement']);

@@ -12,7 +12,7 @@ class StoreUserRequest extends FormRequest
     public function authorize(): bool
     {
         // Solo admins pueden crear usuarios
-        return $this->user() && $this->user()->isAdmin();
+        return $this->user() && ($this->user()->isAdmin() || $this->user()->hasRole('super_admin'));
     }
 
     /**
@@ -24,7 +24,8 @@ class StoreUserRequest extends FormRequest
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8',
-            'role_id' => 'required|exists:roles,id',
+            'role_id' => 'required_without:role|nullable|exists:roles,id',
+            'role' => 'required_without:role_id|nullable|string|max:50',
         ];
     }
 

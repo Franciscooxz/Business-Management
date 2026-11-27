@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Auth\AccessRevoker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -83,6 +84,19 @@ class AuthController extends Controller
                 'success' => false,
                 'message' => 'Su cuenta ha sido desactivada. Contacte al administrador.',
             ], 403);
+        }
+
+        if ($user->company_id) {
+            $user->loadMissing('company');
+            if (! $user->company || ! $user->company->is_active) {
+                AccessRevoker::revokeUser($user);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'La empresa está suspendida.',
+                    'code'    => 'COMPANY_SUSPENDED',
+                ], 403);
+            }
         }
 
         // ── Login exitoso — limpiar contador ──────────────────────────────────

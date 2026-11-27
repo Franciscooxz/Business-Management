@@ -6,11 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Services\Auth\AccessRevoker;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    /** Roles que un admin de empresa puede conceder. super_admin queda fuera. */
+    private const COMPANY_ROLES = [
+        'admin',
+        'accountant',
+        'sales',
+        'warehouse',
+        'payroll_officer',
+        'viewer',
+        'user',
+    ];
+
     public function index(Request $request)
     {
         $authUser = auth()->user();
@@ -73,30 +86,18 @@ class UserController extends Controller
         $companyId = $authUser->hasRole('super_admin')
             ? ($request->company_id ?? null)
             : $authUser->company_id;
-
-        // Obtener role_id desde Spatie si viene el nombre del rol
-        $roleId = $request->role_id;
-        if (! $roleId && $request->filled('role')) {
-            $spatieRole = Role::where('name', $request->role)->first();
-            $roleId = $spatieRole?->id;
-        }
+        $role = $this->requestedRole($request, true);
 
         $user = User::create([
             'name'       => $request->name,
             'email'      => $request->email,
             'password'   => $request->password,
-            'role_id'    => $roleId,
+            'role_id'    => $role->id,
             'company_id' => $companyId,
             'is_active'  => true,
         ]);
 
-        // Asignar rol Spatie
-        if ($request->filled('role')) {
-            $user->assignRole($request->role);
-        } elseif ($roleId) {
-            $spatieRole = Role::find($roleId);
-            if ($spatieRole) $user->assignRole($spatieRole->name);
-        }
+        $user->syncRoles([$role->name]);
 
         $user->load('roles');
 
@@ -123,17 +124,10 @@ class UserController extends Controller
 
         $data = $request->only(['name', 'email', 'password', 'is_active']);
 
-        // Actualizar rol
-        if ($request->filled('role')) {
-            $spatieRole = Role::where('name', $request->role)->first();
-            if ($spatieRole) {
-                $data['role_id'] = $spatieRole->id;
-                $user->syncRoles([$request->role]);
-            }
-        } elseif ($request->filled('role_id')) {
-            $data['role_id'] = $request->role_id;
-            $spatieRole = Role::find($request->role_id);
-            if ($spatieRole) $user->syncRoles([$spatieRole->name]);
+        if ($request->filled('role') || $request->filled('role_id')) {
+            $role = $this->requestedRole($request, true);
+            $data['role_id'] = $role->id;
+            $user->syncRoles([$role->name]);
         }
 
         // Super admin puede reasignar empresa
@@ -142,6 +136,12 @@ class UserController extends Controller
         }
 
         $user->update($data);
+        $user->refresh();
+
+        if (! $user->is_active) {
+            AccessRevoker::revokeUser($user);
+        }
+
         $user->load('roles');
 
         return response()->json([
@@ -185,11 +185,56 @@ class UserController extends Controller
         $user     = User::with('roles')->findOrFail($id);
 
         // Admin solo puede gestionar usuarios de su empresa
+        if (! $authUser->hasRole('super_admin') && $user->hasRole('super_admin')) {
+            abort(403, 'No tiene acceso a este usuario.');
+        }
+
         if (! $authUser->hasRole('super_admin') && $user->company_id !== $authUser->company_id) {
             abort(403, 'No tiene acceso a este usuario.');
         }
 
         return $user;
+    }
+
+    private function requestedRole(Request $request, bool $required): ?Role
+    {
+        $byName = $request->filled('role')
+            ? Role::where('name', $request->role)->where('guard_name', 'web')->first()
+            : null;
+        $byId = $request->filled('role_id')
+            ? Role::where('id', $request->role_id)->where('guard_name', 'web')->first()
+            : null;
+
+        if ($request->filled('role') && ! $byName) {
+            throw ValidationException::withMessages(['role' => 'El rol seleccionado no existe.']);
+        }
+
+        if ($request->filled('role_id') && ! $byId) {
+            throw ValidationException::withMessages(['role_id' => 'El rol seleccionado no existe.']);
+        }
+
+        if ($byName && $byId && $byName->id !== $byId->id) {
+            throw ValidationException::withMessages(['role' => 'El rol y el role_id no coinciden.']);
+        }
+
+        $role = $byName ?? $byId;
+        if (! $role) {
+            if ($required) {
+                throw ValidationException::withMessages(['role' => 'El rol es obligatorio.']);
+            }
+
+            return null;
+        }
+
+        $actor = auth()->user();
+        $allowed = $actor->hasRole('super_admin')
+            || ($role->name !== 'super_admin' && in_array($role->name, self::COMPANY_ROLES, true));
+
+        if (! $allowed) {
+            throw ValidationException::withMessages(['role' => 'No puede asignar ese rol.']);
+        }
+
+        return $role;
     }
 
     private function formatUser(User $user): array

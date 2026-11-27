@@ -9,7 +9,7 @@ class UpdateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() && $this->user()->isAdmin();
+        return $this->user() && ($this->user()->isAdmin() || $this->user()->hasRole('super_admin'));
     }
 
     public function rules(): array
@@ -26,7 +26,8 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users')->ignore($userId),
             ],
             'password' => 'sometimes|string|min:8',
-            'role_id' => 'sometimes|exists:roles,id',
+            'role_id' => 'sometimes|nullable|exists:roles,id',
+            'role' => 'sometimes|nullable|string|max:50',
             'is_active' => 'sometimes|boolean',
         ];
     }
