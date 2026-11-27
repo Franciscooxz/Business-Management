@@ -36,6 +36,8 @@ class JournalEntryService
      */
     public function create(array $data): Voucher
     {
+        $this->assertReferencesBelongToCompany($data);
+
         return DB::transaction(function () use ($data) {
             $period = $this->getOrCreatePeriod($data['company_id'], $data['date']);
 
@@ -175,6 +177,42 @@ class JournalEntryService
         $voucher->update(['reversed_by' => $reversal->id, 'status' => 'reversed']);
 
         return $reversal;
+    }
+
+    /**
+     * Rechaza cuentas, terceros y centros que no sean de la empresa del comprobante.
+     */
+    private function assertReferencesBelongToCompany(array $data): void
+    {
+        $companyId = (int) ($data['company_id'] ?? 0);
+        if ($companyId === 0) {
+            throw new RuntimeException('El comprobante no tiene empresa.');
+        }
+
+        $this->assertOwned('third_parties', $data['third_party_id'] ?? null, $companyId);
+        $this->assertOwned('cost_centers', $data['cost_center_id'] ?? null, $companyId);
+
+        foreach ($data['lines'] ?? [] as $line) {
+            $this->assertOwned('puc_accounts', $line['account_id'] ?? null, $companyId, true);
+            $this->assertOwned('third_parties', $line['third_party_id'] ?? null, $companyId);
+            $this->assertOwned('cost_centers', $line['cost_center_id'] ?? null, $companyId);
+        }
+    }
+
+    private function assertOwned(string $table, mixed $id, int $companyId, bool $required = false): void
+    {
+        if ($id === null || $id === '') {
+            if ($required) {
+                throw new RuntimeException('La cuenta contable es obligatoria.');
+            }
+
+            return;
+        }
+
+        $owns = DB::table($table)->where('id', $id)->where('company_id', $companyId)->exists();
+        if (! $owns) {
+            throw new RuntimeException('La referencia no pertenece a la empresa del comprobante.');
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Inventory;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Rules\CompanyRules;
 use App\Models\StockMovement;
 use App\Services\Inventory\KardexService;
 use Illuminate\Http\JsonResponse;
@@ -77,7 +78,7 @@ class KardexController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'product_id' => 'required|integer|exists:products,id',
+            'product_id' => ['required', 'integer', CompanyRules::exists('products')],
             'type'       => 'required|string|in:entrada,salida,ajuste,inicial',
             'quantity'   => 'required|integer|not_in:0',
             'unit_cost'  => 'nullable|numeric|min:0',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\TreasuryMovement;
+use App\Rules\CompanyRules;
 use App\Services\Treasury\TreasuryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -115,9 +116,9 @@ class TreasuryMovementController extends Controller
         return $request->validate([
             'type'                   => 'required|in:ingreso,egreso,traslado',
             'concept'                => 'required|in:' . implode(',', array_keys(TreasuryMovement::CONCEPTS)),
-            'bank_account_id'        => 'required|exists:bank_accounts,id',
-            'destination_account_id' => 'nullable|exists:bank_accounts,id|different:bank_account_id',
-            'third_party_id'         => 'nullable|exists:third_parties,id',
+            'bank_account_id'        => ['required', CompanyRules::exists('bank_accounts')],
+            'destination_account_id' => ['nullable', 'different:bank_account_id', CompanyRules::exists('bank_accounts')],
+            'third_party_id'         => ['nullable', CompanyRules::exists('third_parties')],
             'amount'                 => 'required|numeric|min:0.01',
             'currency'               => 'nullable|string|max:3',
             'exchange_rate'          => 'nullable|numeric|min:0.01',

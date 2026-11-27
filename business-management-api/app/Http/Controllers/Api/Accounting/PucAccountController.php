@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\PucAccount;
+use App\Rules\CompanyRules;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -106,7 +107,7 @@ class PucAccountController extends Controller
             'code'                  => 'required|string|max:20',
             'name'                  => 'required|string|max:255',
             'description'           => 'nullable|string',
-            'parent_id'             => 'nullable|exists:puc_accounts,id',
+            'parent_id'             => ['nullable', CompanyRules::exists('puc_accounts')],
             'level'                 => 'required|integer|min:1|max:5',
             'type'                  => 'required|in:activo,pasivo,patrimonio,ingreso,gasto,costo,orden',
             'nature'                => 'required|in:debito,credito',

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Rules\CompanyRules;
 use App\Http\Requests\StoreSupplierRequest;
 use App\Http\Requests\UpdateSupplierRequest;
 use App\Models\Supplier;
@@ -145,7 +146,7 @@ class SupplierController extends Controller
     {
         $request->validate([
             'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,id',
+            'products.*.product_id' => ['required', CompanyRules::exists('products')],
             'products.*.cost' => 'required|numeric|min:0',
             'products.*.supplier_sku' => 'nullable|string|max:100',
             'products.*.lead_time_days' => 'nullable|integer|min:0',

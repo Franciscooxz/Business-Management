@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Payroll;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Rules\CompanyRules;
 use App\Models\PayrollItem;
 use App\Models\PayrollPeriod;
 use App\Models\PayrollSetting;
@@ -87,7 +88,7 @@ class PayrollPeriodController extends Controller
 
         $validated = $request->validate([
             'extras'                              => 'nullable|array',
-            'extras.*.employee_id'                => 'required|exists:employees,id',
+            'extras.*.employee_id'                => ['required', CompanyRules::exists('employees')],
             'extras.*.worked_days'                => 'nullable|numeric|min:0|max:30',
             'extras.*.overtime_diurnal_hours'     => 'nullable|numeric|min:0',
             'extras.*.overtime_nocturnal_hours'   => 'nullable|numeric|min:0',

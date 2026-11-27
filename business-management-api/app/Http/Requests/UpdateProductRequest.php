@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CompanyRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProductRequest extends FormRequest
@@ -15,7 +16,7 @@ class UpdateProductRequest extends FormRequest
     {
         return [
             'name' => 'sometimes|string|max:255',
-            'category_id' => 'sometimes|nullable|exists:categories,id',
+            'category_id' => ['sometimes', 'nullable', CompanyRules::exists('categories')],
             'description' => 'sometimes|nullable|string|max:1000',
             'price' => 'sometimes|numeric|min:0|max:999999.99',
             'stock' => 'sometimes|integer|min:0',

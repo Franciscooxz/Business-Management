@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\ElectronicInvoice;
 
 use App\Http\Controllers\Controller;
 use App\Models\DianResolution;
+use App\Rules\CompanyRules;
 use App\Models\ElectronicInvoice;
 use App\Models\ElectronicInvoiceItem;
 use App\Services\Dian\CufeService;
@@ -324,13 +325,13 @@ class ElectronicInvoiceController extends Controller
         $required = $update ? 'sometimes' : 'required';
 
         return $request->validate([
-            'resolution_id'         => "{$required}|exists:dian_resolutions,id",
+            'resolution_id'         => [$required, CompanyRules::exists('dian_resolutions')],
             'document_type'         => "{$required}|in:01,91,92",
             'issue_date'            => "{$required}|date",
             'issue_time'            => 'nullable|date_format:H:i:s',
             'due_date'              => 'nullable|date',
             // Comprador
-            'buyer_id'              => 'nullable|exists:third_parties,id',
+            'buyer_id'              => ['nullable', CompanyRules::exists('third_parties')],
             'buyer_name'            => "{$required}|string|max:250",
             'buyer_document_type'   => "{$required}|in:CC,TI,CE,NIT,PP,TE",
             'buyer_document'        => "{$required}|string|max:50",
@@ -345,14 +346,14 @@ class ElectronicInvoiceController extends Controller
             // Notas y corrección
             'notes'                 => 'nullable|string|max:500',
             'correction_concept'    => 'nullable|in:1,2,3,4,5,6',
-            'reference_invoice_id'  => 'nullable|exists:electronic_invoices,id',
+            'reference_invoice_id'  => ['nullable', CompanyRules::exists('electronic_invoices')],
             // Moneda
             'currency'              => 'nullable|string|max:3',
             'exchange_rate'         => 'nullable|numeric|min:1',
             // Líneas
-            'items'                 => "{$required}|array|min:1",
+            'items'                 => [$required, 'array', 'min:1'],
             'items.*.line_number'   => 'required|integer|min:1',
-            'items.*.product_id'    => 'nullable|exists:products,id',
+            'items.*.product_id'    => ['nullable', CompanyRules::exists('products')],
             'items.*.description'   => 'required|string|max:300',
             'items.*.unit_code'     => 'nullable|string|max:10',
             'items.*.quantity'      => 'required|numeric|min:0.0001',

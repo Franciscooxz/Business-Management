@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
+use App\Rules\CompanyRules;
 use App\Models\TreasuryMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class BankAccountController extends Controller
             'currency'              => 'nullable|string|max:3',
             'initial_balance'       => 'nullable|numeric|min:0',
             'initial_balance_date'  => 'nullable|date',
-            'puc_account_id'        => 'nullable|exists:puc_accounts,id',
+            'puc_account_id'        => ['nullable', CompanyRules::exists('puc_accounts')],
             'notes'                 => 'nullable|string|max:500',
             'is_active'             => 'boolean',
         ]);
@@ -72,7 +73,7 @@ class BankAccountController extends Controller
             'type'           => 'sometimes|in:corriente,ahorros,caja_menor,fondo_fijo,tarjeta_credito',
             'bank_name'      => 'nullable|string|max:100',
             'currency'       => 'nullable|string|max:3',
-            'puc_account_id' => 'nullable|exists:puc_accounts,id',
+            'puc_account_id' => ['nullable', CompanyRules::exists('puc_accounts')],
             'notes'          => 'nullable|string|max:500',
             'is_active'      => 'boolean',
         ]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePurchaseOrderRequest;
+use App\Rules\CompanyRules;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Product;
@@ -129,7 +130,7 @@ class PurchaseOrderController extends Controller
     {
         $request->validate([
             'items' => 'required|array|min:1',
-            'items.*.item_id' => 'required|exists:purchase_order_items,id',
+            'items.*.item_id' => ['required', CompanyRules::exists('purchase_order_items')->where('purchase_order_id', $id)],
             'items.*.quantity_received' => 'required|integer|min:1',
             'received_date' => 'nullable|date',
         ]);

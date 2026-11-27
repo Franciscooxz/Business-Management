@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CompanyRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreSaleRequest extends FormRequest
@@ -14,12 +15,13 @@ class StoreSaleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'customer_id' => 'nullable|exists:customers,id',
+            'customer_id' => ['nullable', CompanyRules::exists('customers')],
+            'third_party_id' => ['nullable', CompanyRules::exists('third_parties')],
             'customer_name' => 'required_without:customer_id|string|max:255',
             'customer_email' => 'nullable|email',
             'customer_phone' => 'nullable|string|max:20',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => ['required', CompanyRules::exists('products')],
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
             'subtotal' => 'required|numeric|min:0',

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Reports;
 
 use App\Http\Controllers\Controller;
+use App\Rules\CompanyRules;
 use App\Services\Reports\BalanceSheetService;
 use App\Services\Reports\FinancialRatiosService;
 use App\Services\Reports\IncomeStatementService;
@@ -84,7 +85,7 @@ class FinancialReportController extends Controller
     public function generalLedger(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'account_id' => 'required|integer|exists:puc_accounts,id',
+            'account_id' => ['required', 'integer', CompanyRules::exists('puc_accounts')],
             'start_date' => 'required|date',
             'end_date'   => 'required|date|after_or_equal:start_date',
         ]);

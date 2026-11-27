@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Tax;
 
 use App\Http\Controllers\Controller;
 use App\Models\TaxConcept;
+use App\Rules\CompanyRules;
 use App\Models\WithholdingEntry;
 use App\Services\Tax\WithholdingService;
 use Illuminate\Http\JsonResponse;
@@ -49,8 +50,8 @@ class WithholdingController extends Controller
         $companyId = auth()->user()->company_id;
 
         $validated = $request->validate([
-            'tax_concept_id'  => 'required|exists:tax_concepts,id',
-            'third_party_id'  => 'nullable|integer',
+            'tax_concept_id'  => ['required', CompanyRules::exists('tax_concepts')],
+            'third_party_id'  => ['nullable', CompanyRules::exists('third_parties')],
             'document_number' => 'nullable|string|max:50',
             'document_date'   => 'required|date',
             'base_amount'     => 'required|numeric|min:0',
@@ -73,8 +74,8 @@ class WithholdingController extends Controller
         abort_if($withholdingEntry->company_id !== (auth()->user()->company_id), 403);
 
         $validated = $request->validate([
-            'tax_concept_id'  => 'sometimes|exists:tax_concepts,id',
-            'third_party_id'  => 'nullable|integer',
+            'tax_concept_id'  => ['sometimes', CompanyRules::exists('tax_concepts')],
+            'third_party_id'  => ['nullable', CompanyRules::exists('third_parties')],
             'document_number' => 'nullable|string|max:50',
             'document_date'   => 'sometimes|date',
             'base_amount'     => 'sometimes|numeric|min:0',

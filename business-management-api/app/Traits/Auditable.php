@@ -19,6 +19,14 @@ use App\Models\AuditLog;
  */
 trait Auditable
 {
+    /**
+     * Instantáneas del cambio. Son propiedades reales para que Eloquent
+     * no las guarde como columnas al actualizar el modelo.
+     */
+    public array $_auditOldValues = [];
+
+    public array $_auditNewValues = [];
+
     /** Campos sensibles que NUNCA se incluyen en los logs */
     protected array $auditExclude = [
         'password', 'remember_token', 'api_token', 'token',

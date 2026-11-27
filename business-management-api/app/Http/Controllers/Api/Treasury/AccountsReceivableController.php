@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\AccountReceivable;
+use App\Rules\CompanyRules;
 use App\Services\Treasury\TreasuryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,8 +110,8 @@ class AccountsReceivableController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'invoice_id'      => 'nullable|exists:electronic_invoices,id',
-            'third_party_id'  => 'required|exists:third_parties,id',
+            'invoice_id'      => ['nullable', CompanyRules::exists('electronic_invoices')],
+            'third_party_id'  => ['required', CompanyRules::exists('third_parties')],
             'document_number' => 'nullable|string|max:50',
             'issue_date'      => 'required|date',
             'due_date'        => 'required|date|after_or_equal:issue_date',
@@ -134,7 +135,7 @@ class AccountsReceivableController extends Controller
         }
 
         $validated = $request->validate([
-            'bank_account_id'      => 'required|exists:bank_accounts,id',
+            'bank_account_id'      => ['required', CompanyRules::exists('bank_accounts')],
             'amount'               => 'required|numeric|min:0.01|max:' . $accountsReceivable->pending_amount,
             'movement_date'        => 'required|date',
             'reference'            => 'nullable|string|max:100',

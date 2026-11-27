@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\AccountPayable;
+use App\Rules\CompanyRules;
 use App\Services\Treasury\TreasuryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,8 +110,8 @@ class AccountsPayableController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'purchase_order_id' => 'nullable|exists:purchase_orders,id',
-            'third_party_id'    => 'required|exists:third_parties,id',
+            'purchase_order_id' => ['nullable', CompanyRules::exists('purchase_orders')],
+            'third_party_id'    => ['required', CompanyRules::exists('third_parties')],
             'supplier_invoice'  => 'nullable|string|max:100',
             'issue_date'        => 'required|date',
             'due_date'          => 'required|date|after_or_equal:issue_date',
@@ -134,7 +135,7 @@ class AccountsPayableController extends Controller
         }
 
         $validated = $request->validate([
-            'bank_account_id'      => 'required|exists:bank_accounts,id',
+            'bank_account_id'      => ['required', CompanyRules::exists('bank_accounts')],
             'amount'               => 'required|numeric|min:0.01|max:' . $accountsPayable->pending_amount,
             'movement_date'        => 'required|date',
             'reference'            => 'nullable|string|max:100',
