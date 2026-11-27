@@ -4,6 +4,8 @@ namespace App\Services\Inventory;
 
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\Money;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
@@ -21,6 +23,8 @@ use Illuminate\Support\Collection;
  */
 class KardexService
 {
+    /** Costo y saldo valorado. El precio de venta sigue en escala 2. */
+    private const COST_SCALE = 4;
     /**
      * Registrar un movimiento de inventario con cálculo de costo.
      *
@@ -41,11 +45,13 @@ class KardexService
     {
         return DB::transaction(function () use ($data) {
             /** @var Product $product */
-            $product = Product::lockForUpdate()->findOrFail($data['product_id']);
+            $product = $this->forUpdate(Product::query()->whereKey($data['product_id']))->firstOrFail();
 
             $type     = $data['type'];
             $qty      = (int) ($data['quantity'] ?? 0);
-            $unitCost = isset($data['unit_cost']) ? (float) $data['unit_cost'] : null;
+            $unitCost = array_key_exists('unit_cost', $data) && $data['unit_cost'] !== null
+                ? Money::of($data['unit_cost'], self::COST_SCALE)
+                : null;
 
             // Determinar dirección del movimiento
             $isEntry = in_array($type, StockMovement::ENTRY_TYPES);
@@ -78,9 +84,9 @@ class KardexService
                 newStock: $newStock,
             );
 
-            $totalCost   = round($resolvedUnitCost * $absQty, 4);
-            $balanceQty  = $newStock;
-            $balanceValue = round($newStock * $newAvgCost, 4);
+            $totalCost = Money::mul($resolvedUnitCost, (string) $absQty, self::COST_SCALE);
+            $balanceQty = $newStock;
+            $balanceValue = Money::mul((string) $newStock, $newAvgCost, self::COST_SCALE);
 
             // ── Guardar movimiento ─────────────────────────────────────────────
             $movement = StockMovement::create([
@@ -213,58 +219,60 @@ class KardexService
      * Calcular el costo unitario y el nuevo costo promedio del producto
      * según el método de costeo configurado.
      *
-     * @return array [unitCostUsed, newAvgCost]
+     * @return array{0: string, 1: string} [unitCostUsed, newAvgCost]
      */
     private function calculateCost(
         Product $product,
         string  $type,
         int     $absQty,
         int     $deltaQty,
-        ?float  $providedUnitCost,
+        ?string $providedUnitCost,
         int     $previousStock,
         int     $newStock,
     ): array {
-        $method       = $product->costing_method ?? 'promedio_ponderado';
-        $currentAvg   = (float) ($product->avg_cost ?? 0);
-
-        // Entradas: siempre necesitamos el costo unitario de compra
-        $isEntry = in_array($type, StockMovement::ENTRY_TYPES);
-        $isExit  = in_array($type, StockMovement::EXIT_TYPES);
+        $method = $product->costing_method ?? 'promedio_ponderado';
+        $currentAvg = Money::of($product->avg_cost ?? 0, self::COST_SCALE);
+        $isExit = in_array($type, StockMovement::EXIT_TYPES, true);
 
         if ($isExit || ($type === 'ajuste' && $deltaQty < 0)) {
-            // Salidas: se usa el costo según el método
-            // Para PEPS y UEPS el costo exacto requeriría llevar capas;
-            // simplificamos usando avg_cost actual (compatible con promedio y razonable
-            // como aproximación FIFO/LIFO en implementación básica)
-            $unitCostUsed = $currentAvg > 0 ? $currentAvg : ($providedUnitCost ?? 0);
-            $newAvgCost   = $currentAvg; // Las salidas no cambian el costo promedio
-            return [$unitCostUsed, $newAvgCost];
+            $hasAverage = Money::cmp($currentAvg, '0', self::COST_SCALE) > 0;
+            $unitCostUsed = $hasAverage ? $currentAvg : ($providedUnitCost ?? Money::zero(self::COST_SCALE));
+
+            return [$unitCostUsed, $currentAvg];
         }
 
-        // Entradas: calcular nuevo costo promedio ponderado
-        $incomingCost = $providedUnitCost ?? 0;
+        $incomingCost = $providedUnitCost ?? Money::zero(self::COST_SCALE);
 
         if ($method === 'promedio_ponderado') {
             if ($newStock <= 0) {
                 $newAvgCost = $incomingCost;
             } else {
-                // Promedio ponderado móvil:
-                // nuevo_avg = (stock_anterior × avg_anterior + qty_entrada × costo_entrada) / nuevo_stock
-                $newAvgCost = round(
-                    (($previousStock * $currentAvg) + ($absQty * $incomingCost)) / $newStock,
-                    4
+                $previousValue = Money::mul((string) $previousStock, $currentAvg, self::COST_SCALE);
+                $incomingValue = Money::mul((string) $absQty, $incomingCost, self::COST_SCALE);
+                $newAvgCost = Money::div(
+                    Money::add($previousValue, $incomingValue, self::COST_SCALE),
+                    (string) $newStock,
+                    self::COST_SCALE
                 );
             }
-        } elseif ($method === 'peps') {
-            // PEPS: el nuevo promedio no cambia para la valoración de salidas;
-            // guardamos el costo de la capa más reciente como avg_cost para referencia
-            $newAvgCost = $incomingCost;
         } else {
-            // UEPS: igual que PEPS en implementación básica
+            // PEPS y UEPS todavía no llevan capas. La entrada conserva el costo recibido
+            // y la salida sigue usando el promedio guardado.
             $newAvgCost = $incomingCost;
         }
 
         return [$incomingCost, $newAvgCost];
+    }
+
+    private function forUpdate(Builder $query): Builder
+    {
+        $driver = $query->getModel()->getConnection()->getDriverName();
+
+        if (in_array($driver, ['mysql', 'mariadb', 'pgsql'], true)) {
+            $query->lockForUpdate();
+        }
+
+        return $query;
     }
 
     /**

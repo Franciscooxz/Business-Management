@@ -7,19 +7,14 @@ use App\Http\Requests\StorePurchaseOrderRequest;
 use App\Rules\CompanyRules;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
-use App\Models\Product;
-use App\Services\StockService;
+use App\Services\Inventory\KardexService;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderController extends Controller
 {
-    protected $stockService;
-
-    public function __construct(StockService $stockService = null)
-    {
-        $this->stockService = $stockService;
-    }
+    public function __construct(private KardexService $kardex) {}
 
     /**
      * Listar órdenes de compra
@@ -136,48 +131,61 @@ class PurchaseOrderController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id) {
-            $order = PurchaseOrder::with('items')->findOrFail($id);
+            $orderQuery = PurchaseOrder::query()->whereKey($id);
+            $driver = $orderQuery->getModel()->getConnection()->getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb', 'pgsql'], true)) {
+                $orderQuery->lockForUpdate();
+            }
+            $order = $orderQuery->firstOrFail();
 
             if ($order->status === 'cancelled') {
-                return response()->json([
+                throw new HttpResponseException(response()->json([
                     'success' => false,
                     'message' => 'Cannot receive cancelled purchase order',
-                ], 400);
+                ], 400));
             }
 
+            $lines = [];
             foreach ($request->items as $itemData) {
-                $item = PurchaseOrderItem::findOrFail($itemData['item_id']);
-                
-                // Validar que no se reciba más de lo ordenado
-                $newReceived = $item->quantity_received + $itemData['quantity_received'];
-                if ($newReceived > $item->quantity_ordered) {
-                    return response()->json([
+                $item = PurchaseOrderItem::query()
+                    ->where('purchase_order_id', $order->id)
+                    ->findOrFail($itemData['item_id']);
+
+                $newReceived = (int) $item->quantity_received + (int) $itemData['quantity_received'];
+                if ($newReceived > (int) $item->quantity_ordered) {
+                    $item->loadMissing('product');
+                    throw new HttpResponseException(response()->json([
                         'success' => false,
                         'message' => "Cannot receive more than ordered for product: {$item->product->name}",
-                    ], 400);
+                    ], 400));
                 }
 
-                // Actualizar cantidad recibida
+                $lines[] = [
+                    'item' => $item,
+                    'quantity' => (int) $itemData['quantity_received'],
+                    'product_id' => (int) $item->product_id,
+                ];
+            }
+
+            usort($lines, fn (array $left, array $right) => $left['product_id'] <=> $right['product_id']);
+
+            foreach ($lines as $line) {
+                $item = $line['item'];
                 $item->update([
-                    'quantity_received' => $newReceived
+                    'quantity_received' => (int) $item->quantity_received + $line['quantity'],
                 ]);
 
-                // Actualizar stock del producto
-                $product = Product::find($item->product_id);
-                if ($product) {
-                    $product->increment('stock', $itemData['quantity_received']);
-
-                    // Registrar movimiento de stock
-                    if ($this->stockService) {
-                        $this->stockService->registerMovement(
-                            $product->id,
-                            auth()->id(),
-                            'entrada',
-                            $itemData['quantity_received'],
-                            "Recepción de orden de compra #{$order->order_number}"
-                        );
-                    }
-                }
+                $this->kardex->registerMovement([
+                    'product_id' => $line['product_id'],
+                    'user_id' => auth()->id(),
+                    'type' => 'compra',
+                    'quantity' => $line['quantity'],
+                    'unit_cost' => $item->unit_cost,
+                    'reason' => "Recepción de orden de compra #{$order->order_number}",
+                    'reference' => $order->order_number,
+                    'source_type' => PurchaseOrder::class,
+                    'source_id' => $order->id,
+                ]);
             }
 
             // Actualizar estado de la orden

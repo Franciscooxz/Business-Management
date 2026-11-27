@@ -5,8 +5,9 @@ namespace App\Services\Sales;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\StockService;
+use App\Services\Inventory\KardexService;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SaleService
 {
-    public function __construct(private StockService $stock) {}
+    public function __construct(private KardexService $kardex) {}
 
     public function place(array $data, User $user): Sale
     {
@@ -75,15 +76,7 @@ class SaleService
             }
 
             foreach ($quantities as $productId => $quantity) {
-                $product = $products->get($productId);
-                $product->decrement('stock', $quantity);
-                $this->stock->registerMovement(
-                    $product->id,
-                    $user->id,
-                    'venta',
-                    -$quantity,
-                    "Venta #{$sale->id}"
-                );
+                $this->move($productId, $user->id, 'venta', $quantity, $sale->id, "Venta #{$sale->id}");
             }
 
             return $sale->load('items');
@@ -120,13 +113,21 @@ class SaleService
                     ]);
                 }
 
-                $product->increment('stock', $quantity);
-                $this->stock->registerMovement(
-                    $product->id,
+                $unitCost = StockMovement::query()
+                    ->where('product_id', $productId)
+                    ->where('source_type', Sale::class)
+                    ->where('source_id', $sale->id)
+                    ->where('type', 'venta')
+                    ->value('unit_cost');
+
+                $this->move(
+                    $productId,
                     $user->id,
                     'devolucion_venta',
                     $quantity,
-                    "Cancelación de venta #{$sale->id}"
+                    $sale->id,
+                    "Cancelación de venta #{$sale->id}",
+                    $unitCost
                 );
             }
 
@@ -200,6 +201,34 @@ class SaleService
             'discount' => $discount,
             'total' => $total,
         ];
+    }
+
+    private function move(
+        int $productId,
+        int $userId,
+        string $type,
+        int $quantity,
+        int $saleId,
+        string $reason,
+        mixed $unitCost = null,
+    ): void {
+        try {
+            $this->kardex->registerMovement([
+                'product_id' => $productId,
+                'user_id' => $userId,
+                'type' => $type,
+                'quantity' => $quantity,
+                'unit_cost' => $unitCost,
+                'reason' => $reason,
+                'reference' => "Venta #{$saleId}",
+                'source_type' => Sale::class,
+                'source_id' => $saleId,
+            ]);
+        } catch (\RuntimeException $exception) {
+            throw ValidationException::withMessages([
+                'items' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function quantitiesByProduct(array $items): array

@@ -3,15 +3,13 @@
 namespace App\Services;
 
 use App\Models\StockMovement;
-use App\Models\Product;
-use Illuminate\Support\Facades\DB;
+use App\Services\Inventory\KardexService;
 
 class StockService
 {
     /**
-     * Registrar un movimiento de stock
-     * IMPORTANTE: Este método NO actualiza el stock del producto
-     * Solo registra el historial del movimiento
+     * Escribe existencias, costo y saldo por el Kardex.
+     * No hay que mover el stock antes: este método ya lo hace.
      */
     public function registerMovement(
         int $productId,
@@ -20,29 +18,15 @@ class StockService
         int $quantity,
         ?string $reason = null
     ): StockMovement {
-        $product = Product::findOrFail($productId);
-        
-        $previousStock = $product->stock;
-        $newStock = $product->stock; // 👈 Ya está actualizado, NO sumar de nuevo
-        
-        // Crear movimiento
-        $movement = StockMovement::create([
+        return app(KardexService::class)->registerMovement([
             'product_id' => $productId,
             'user_id' => $userId,
             'type' => $type,
             'quantity' => $quantity,
-            'previous_stock' => $previousStock - $quantity, // 👈 Calcular el anterior
-            'new_stock' => $newStock,
             'reason' => $reason,
         ]);
-        
-        return $movement;
     }
-    
-    /**
-     * Registrar movimiento Y actualizar stock
-     * Usar este método cuando quieras hacer cambios de stock manuales
-     */
+
     public function registerMovementAndUpdateStock(
         int $productId,
         int $userId,
@@ -50,30 +34,9 @@ class StockService
         int $quantity,
         ?string $reason = null
     ): StockMovement {
-        return DB::transaction(function () use ($productId, $userId, $type, $quantity, $reason) {
-            $product = Product::findOrFail($productId);
-            
-            $previousStock = $product->stock;
-            $newStock = $previousStock + $quantity;
-            
-            // Crear movimiento
-            $movement = StockMovement::create([
-                'product_id' => $productId,
-                'user_id' => $userId,
-                'type' => $type,
-                'quantity' => $quantity,
-                'previous_stock' => $previousStock,
-                'new_stock' => $newStock,
-                'reason' => $reason,
-            ]);
-            
-            // Actualizar stock del producto
-            $product->update(['stock' => $newStock]);
-            
-            return $movement;
-        });
+        return $this->registerMovement($productId, $userId, $type, $quantity, $reason);
     }
-    
+
     /**
      * Obtener historial de un producto
      */

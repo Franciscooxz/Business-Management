@@ -7,19 +7,14 @@ use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
-use App\Services\StockService;
+use App\Services\Inventory\KardexService;
 use App\Exports\ProductsExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    protected $stockService;
-
-    public function __construct(StockService $stockService)
-    {
-        $this->stockService = $stockService;
-    }
+    public function __construct(private KardexService $kardex) {}
 
     public function index(Request $request)
     {
@@ -99,11 +94,12 @@ class ProductController extends Controller
     public function store(StoreProductRequest $request)
     {
         // Preparar datos
+        $initialStock = (int) $request->stock;
         $productData = [
             'name' => $request->name,
             'description' => $request->description,
             'price' => $request->price,
-            'stock' => $request->stock,
+            'stock' => 0,
             'created_by' => auth()->id(),
         ];
 
@@ -116,15 +112,18 @@ class ProductController extends Controller
 
         $product = Product::create($productData);
 
-        // Registrar movimiento inicial de stock si existe
-        if ($product->stock > 0 && isset($this->stockService)) {
-            $this->stockService->registerMovement(
-                $product->id,
-                auth()->id(),
-                'inicial',
-                $product->stock,
-                'Stock inicial al crear producto'
-            );
+        if ($initialStock > 0) {
+            $this->kardex->registerMovement([
+                'product_id' => $product->id,
+                'user_id' => auth()->id(),
+                'type' => 'inicial',
+                'quantity' => $initialStock,
+                'unit_cost' => $product->avg_cost,
+                'reason' => 'Stock inicial al crear producto',
+                'source_type' => Product::class,
+                'source_id' => $product->id,
+            ]);
+            $product->refresh();
         }
 
         $product->load(['creator', 'category']);
@@ -146,16 +145,13 @@ class ProductController extends Controller
             ], 404);
         }
 
-        // Detectar cambio de stock
-        $oldStock = $product->stock;
-        $newStock = $request->has('stock') ? (int)$request->stock : $oldStock;
-        
-        // Preparar datos para actualizar
+        $oldStock = (int) $product->stock;
+        $newStock = $request->has('stock') ? (int) $request->stock : $oldStock;
+
         $updateData = [
             'name' => $request->name ?? $product->name,
             'description' => $request->description ?? $product->description,
             'price' => $request->price ?? $product->price,
-            'stock' => (int)$request->stock,
         ];
 
         // Manejar category_id correctamente
@@ -169,20 +165,20 @@ class ProductController extends Controller
             $updateData['category_id'] = $product->category_id;
         }
         
-        // Actualizar producto
         $product->update($updateData);
-        
-        // Registrar movimiento de stock si cambió
-        if ($newStock !== $oldStock && isset($this->stockService)) {
-            $difference = $newStock - $oldStock;
-            
-            $this->stockService->registerMovement(
-                $product->id,
-                auth()->id(),
-                'ajuste',
-                $difference,
-                'Ajuste manual desde edición de producto'
-            );
+
+        if ($newStock !== $oldStock) {
+            $this->kardex->registerMovement([
+                'product_id' => $product->id,
+                'user_id' => auth()->id(),
+                'type' => 'ajuste',
+                'quantity' => $newStock - $oldStock,
+                'unit_cost' => $product->avg_cost,
+                'reason' => 'Ajuste manual desde edición de producto',
+                'source_type' => Product::class,
+                'source_id' => $product->id,
+            ]);
+            $product->refresh();
         }
         
         $product->load(['creator', 'category']);

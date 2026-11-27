@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\StockMovement;
+use App\Services\Inventory\KardexService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use App\Exports\StockMovementsExport;
@@ -11,12 +12,10 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class StockMovementController extends Controller
 {
-    protected $stockService;
-
-    public function __construct(StockService $stockService)
-    {
-        $this->stockService = $stockService;
-    }
+    public function __construct(
+        private StockService $stockService,
+        private KardexService $kardex,
+    ) {}
 
     /**
      * Obtener historial de un producto
@@ -66,24 +65,30 @@ class StockMovementController extends Controller
         ]);
 
         try {
-            $movement = $this->stockService->registerMovement(
-                $productId,
-                auth()->id(),
-                $request->type,
-                $request->quantity,
-                $request->reason
-            );
+            $movement = $this->kardex->registerMovement([
+                'product_id' => (int) $productId,
+                'user_id' => auth()->id(),
+                'type' => $request->type,
+                'quantity' => (int) $request->quantity,
+                'reason' => $request->reason,
+                'source_type' => 'manual',
+                'source_id' => (int) $productId,
+            ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Movimiento registrado correctamente',
                 'data' => $movement,
             ], 201);
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error al registrar movimiento',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
